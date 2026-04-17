@@ -3,7 +3,9 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
   become: true
-  when: ansible_service_mgr == "systemd"
+  when:
+    - ansible_service_mgr == "systemd"
+    - not consul_install_only | bool
   listen: reload systemd daemon
 
 - name: Restart consul on Unix
@@ -14,6 +16,7 @@
     # Needed to force SysV service manager on Docker for Molecule tests
     use: "{{ ansible_service_mgr }}"
   when:
+    - not consul_install_only | bool
     - not consul_rolling_restart | bool
     - ansible_os_family != "Darwin"
     - ansible_os_family != "Windows"
@@ -26,6 +29,7 @@
   loop_control:
     loop_var: rolling_restart_host
   when:
+    - not consul_install_only | bool
     - consul_rolling_restart | bool
     - inventory_hostname == play_hosts[0]
     - ansible_os_family != "Darwin"
@@ -34,7 +38,9 @@
 
 - name: Restart consul on Mac
   ansible.builtin.include_tasks: "{{ role_path }}/handlers/restart_consul_mac.yml"
-  when: ansible_os_family == "Darwin"
+  when:
+    - not consul_install_only | bool
+    - ansible_os_family == "Darwin"
   listen: restart consul
 
 - name: Restart consul on Windows
@@ -45,7 +51,9 @@
   # property is evaluated before the `when` condition and this results in an Ansible
   # error.
   become: false
-  when: ansible_os_family == "Windows"
+  when:
+    - not consul_install_only | bool
+    - ansible_os_family == "Windows"
   register: windows_service_started
   retries: 3
   delay: 1

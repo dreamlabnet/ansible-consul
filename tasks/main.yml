@@ -64,7 +64,9 @@
 - name: Include services management
   ansible.builtin.import_tasks:
     file: services.yml
-  when: consul_services is defined and consul_services|length>0
+  when:
+    - not consul_install_only | bool
+    - consul_services is defined and consul_services|length>0
   tags:
     - consul_services
 
