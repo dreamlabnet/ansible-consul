@@ -6,31 +6,6 @@
       '') }}"
   when: consul_version == "latest"
 
-- name: Install python dependencies
-  when: consul_install_dependencies | bool
-  block:
-    - name: Install netaddr dependency on controlling host (with --user)
-      ansible.builtin.pip:
-        name: netaddr
-        extra_args: --user
-      delegate_to: 127.0.0.1
-      become: false
-      vars:
-        ansible_become: false
-      run_once: true
-      when: virtualenv == ""
-
-    - name: Install netaddr dependency on controlling host (virtualenv)
-      ansible.builtin.pip:
-        name: netaddr
-        virtualenv: "{{ virtualenv }}"
-      delegate_to: 127.0.0.1
-      become: false
-      vars:
-        ansible_become: false
-      run_once: true
-      when: virtualenv != ""
-
 - name: Include checks/asserts
   ansible.builtin.import_tasks:
     file: asserts.yml

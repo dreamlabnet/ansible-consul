@@ -110,11 +110,6 @@ Many role variables can also take their values from environment variables as wel
 - Operating system name in lowercase representation
 - Default value: `{{ ansible_os_family | lower }}`
 
-### `consul_install_dependencies`
-
-- Install python and package dependencies required for the role functions.
-- Default value: true
-
 ### `consul_zip_url`
 
 - Consul archive file download URL
@@ -1045,6 +1040,7 @@ consul_limits:
 ## Dependencies
 
 Ansible requires GNU tar and this role performs some local use of the unarchive module for efficiency, so ensure that your system has `gtar` and `unzip` installed and in the PATH. If you don't this role will install `unzip` on the remote machines to unarchive the ZIP files.
+Jinja2 templates use ipaddr filter that need `netaddr` python library.
 
 If you're on system with a different (i.e. BSD) `tar`, like macOS and you see odd errors during unarchive tasks, you could be missing `gtar`.
 
