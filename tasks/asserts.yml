@@ -109,6 +109,22 @@
     - _consul_bootstrap_servers | length > 0
     - consul_bootstrap_expect | bool
 
+- name: Fail if ACL bootstrap is combined with an ACL master token
+  ansible.builtin.fail:
+    msg: consul_acl_bootstrap can not be combined with consul_acl_master_token, the bootstrap token replaces the initial management token.
+  when:
+    - consul_acl_enable | bool
+    - consul_acl_bootstrap | bool
+    - consul_acl_master_token | trim != ''
+
+- name: Fail if ACL bootstrap is used with a Consul version without it
+  ansible.builtin.fail:
+    msg: consul_acl_bootstrap needs Consul 1.4.0 or newer.
+  when:
+    - consul_acl_enable | bool
+    - consul_acl_bootstrap | bool
+    - consul_version is version_compare('1.4.0', '<')
+
 # Check for unzip binary
 
 - name: Check if unzip is installed on control host

@@ -1,0 +1,101 @@
+---
+# File: acl_bootstrap.yml - Bootstrap the Consul ACL system once
+
+- name: Flush handlers before ACL bootstrap
+  ansible.builtin.meta: flush_handlers
+
+- name: Bootstrap ACLs on the first server
+  when:
+    - consul_servers | length > 0
+    - inventory_hostname == consul_servers[0]
+  vars:
+    _consul_acl_bootstrap_ca_cert: "{{ consul_tls_dir }}/{{ consul_tls_ca_crt | basename }}"
+    _consul_acl_bootstrap_client_cert: "{{ consul_tls_dir }}/{{ consul_tls_server_crt | basename }}"
+    _consul_acl_bootstrap_client_key: "{{ consul_tls_dir }}/{{ consul_tls_server_key | basename }}"
+    _consul_acl_bootstrap_use_https: "{{ consul_acl_bootstrap_address is match('https://') }}"
+    _consul_acl_bootstrap_use_client_cert: >-
+      {{ _consul_acl_bootstrap_use_https | bool and
+      (consul_tls_verify_incoming | bool or consul_tls_verify_incoming_https | bool) }}
+  block:
+    - name: Check for ACL bootstrap token file
+      ansible.builtin.stat:
+        path: "{{ consul_acl_bootstrap_token_file }}"
+      register: _consul_acl_bootstrap_token_stat
+
+    - name: Bootstrap ACL system
+      when: not _consul_acl_bootstrap_token_stat.stat.exists
+      block:
+        - name: Check for ACL bootstrap token directory
+          ansible.builtin.stat:
+            path: "{{ consul_acl_bootstrap_token_file | dirname }}"
+          register: _consul_acl_bootstrap_dir_stat
+
+        - name: Create ACL bootstrap token directory
+          ansible.builtin.file:
+            path: "{{ consul_acl_bootstrap_token_file | dirname }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+          when: not _consul_acl_bootstrap_dir_stat.stat.exists
+
+        - name: Wait for Consul cluster leader
+          ansible.builtin.uri:
+            url: "{{ consul_acl_bootstrap_address }}/v1/status/leader"
+            return_content: true
+            ca_path: "{{ _consul_acl_bootstrap_ca_cert if _consul_acl_bootstrap_use_https | bool else omit }}"
+            client_cert: "{{ _consul_acl_bootstrap_client_cert if _consul_acl_bootstrap_use_client_cert | bool else omit }}"
+            client_key: "{{ _consul_acl_bootstrap_client_key if _consul_acl_bootstrap_use_client_cert | bool else omit }}"
+          register: _consul_acl_bootstrap_leader
+          until:
+            - _consul_acl_bootstrap_leader.status | default(-1) == 200
+            - (_consul_acl_bootstrap_leader.content | default('') | trim) not in ['', '""']
+          retries: 30
+          delay: 2
+          check_mode: false
+
+        # The ACL system may still be initializing right after a leader is elected, so retry
+        # until it succeeds or reports that it was already bootstrapped.
+        - name: Run consul acl bootstrap
+          ansible.builtin.command:
+            argv: >-
+              {{ [consul_binary, 'acl', 'bootstrap', '-format=json', '-http-addr=' + consul_acl_bootstrap_address]
+              + (['-ca-file=' + _consul_acl_bootstrap_ca_cert] if _consul_acl_bootstrap_use_https | bool else [])
+              + (['-client-cert=' + _consul_acl_bootstrap_client_cert, '-client-key=' + _consul_acl_bootstrap_client_key]
+                 if _consul_acl_bootstrap_use_client_cert | bool else []) }}
+          register: _consul_acl_bootstrap_result
+          until: >-
+            _consul_acl_bootstrap_result.rc | default(0) == 0 or
+            'ACL bootstrap no longer allowed' in _consul_acl_bootstrap_result.stderr | default('')
+          retries: 10
+          delay: 3
+          changed_when: _consul_acl_bootstrap_result.rc | default(1) == 0
+          failed_when: false
+          no_log: true
+
+        - name: Fail when ACL system was already bootstrapped
+          ansible.builtin.fail:
+            msg: >-
+              The Consul ACL system is already bootstrapped, but {{ consul_acl_bootstrap_token_file }}
+              does not exist on {{ inventory_hostname }}. The role never resets the bootstrap.
+              To bootstrap again, write the reset index
+              ({{ (_consul_acl_bootstrap_result.stderr | regex_search('reset index: ([0-9]+)', '\1') or ['<reset index>']) | first }})
+              to {{ consul_data_path }}/acl-bootstrap-reset on the current leader and re-run the role.
+          when:
+            - _consul_acl_bootstrap_result.rc | default(0) != 0
+            - "'ACL bootstrap no longer allowed' in _consul_acl_bootstrap_result.stderr | default('')"
+
+        - name: Fail when ACL bootstrap failed
+          ansible.builtin.fail:
+            msg: "consul acl bootstrap failed: {{ _consul_acl_bootstrap_result.stderr | default('') }}"
+          when: _consul_acl_bootstrap_result.rc | default(0) != 0
+
+        - name: Write ACL bootstrap token file
+          ansible.builtin.copy:
+            content: "{{ (_consul_acl_bootstrap_result.stdout | from_json).SecretID }}\n"
+            dest: "{{ consul_acl_bootstrap_token_file }}"
+            owner: root
+            group: root
+            mode: "0600"
+          when: _consul_acl_bootstrap_result.rc | default(1) == 0
+          no_log: true
