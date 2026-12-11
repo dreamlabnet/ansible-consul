@@ -1,0 +1,54 @@
+---
+- name: Verify common state
+  ansible.builtin.import_playbook: ../_shared/verify.yml
+
+- name: Verify ACL bootstrap
+  hosts: all
+  vars:
+    token_file: /etc/consul/acl-bootstrap.token
+  tasks:
+    - name: Stat ACL bootstrap token file
+      ansible.builtin.stat:
+        path: "{{ token_file }}"
+      register: result_token_file
+
+    - name: Validate ACL bootstrap token file
+      ansible.builtin.assert:
+        that:
+          - result_token_file.stat.exists
+          - result_token_file.stat.pw_name == 'root'
+          - result_token_file.stat.gr_name == 'root'
+          - result_token_file.stat.mode == '0600'
+          - result_token_file.stat.size > 0
+
+    - name: Read Consul configuration
+      ansible.builtin.slurp:
+        src: /etc/consul/config.json
+      register: result_config
+      no_log: true
+
+    - name: Validate that no initial management token is configured
+      ansible.builtin.assert:
+        that:
+          - "'initial_management' not in (result_config.content | b64decode | from_json).acl.tokens"
+          - "'master' not in (result_config.content | b64decode | from_json).acl.tokens"
+
+    - name: Read ACL bootstrap token
+      ansible.builtin.slurp:
+        src: "{{ token_file }}"
+      register: result_token
+      no_log: true
+
+    - name: Look up ACL bootstrap token
+      ansible.builtin.command:
+        cmd: /usr/local/bin/consul acl token read -self -format=json -http-addr=http://127.0.0.1:8500
+      environment:
+        CONSUL_HTTP_TOKEN: "{{ result_token.content | b64decode | trim }}"
+      changed_when: false
+      register: result_token_self
+      no_log: true
+
+    - name: Validate that ACL bootstrap token is a management token
+      ansible.builtin.assert:
+        that:
+          - "'global-management' in (result_token_self.stdout | from_json).Policies | map(attribute='Name')"

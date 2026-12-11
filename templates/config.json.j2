@@ -301,7 +301,7 @@
                     "agent_master": "{{ consul_acl_agent_master_token }}",
                     {% endif %}
                     {% endif %}
-                    {% if consul_version is version_compare('0.9.1', '<') or consul_acl_master_token | trim != '' %}
+                    {% if not consul_acl_bootstrap | bool and (consul_version is version_compare('0.9.1', '<') or consul_acl_master_token | trim != '') %}
                     {% if consul_version is version_compare('1.11.0', '>=') %}
                     "initial_management": "{{ consul_acl_master_token }}",
                     {% else %}
@@ -326,8 +326,8 @@
             "acl_ttl": "{{ consul_acl_ttl }}",
             "acl_datacenter": "{{ consul_acl_datacenter }}",
             "acl_down_policy": "{{ consul_acl_down_policy }}",
-            {% if consul_version is version_compare('0.9.1', '<') or
-                        consul_acl_master_token | trim != '' %}
+            {% if not consul_acl_bootstrap | bool and (consul_version is version_compare('0.9.1', '<') or
+                        consul_acl_master_token | trim != '') %}
             "acl_master_token": "{{ consul_acl_master_token }}",
             {% endif %}
             {% if consul_acl_replication_enable | trim != '' %}

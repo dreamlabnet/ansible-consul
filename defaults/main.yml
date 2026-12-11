@@ -189,6 +189,13 @@ consul_acl_master_token: "{{ lookup('env', 'CONSUL_ACL_MASTER_TOKEN') | default(
 consul_acl_master_token_display: "{{ lookup('env', 'CONSUL_ACL_MASTER_TOKEN_DISPLAY') | default(false, true) }}"
 consul_acl_replication_enable: "{{ lookup('env', 'CONSUL_ACL_REPLICATION_ENABLE') | default('', true) }}"
 consul_acl_replication_token: "{{ lookup('env', 'CONSUL_ACL_REPLICATION_TOKEN') | default('', true) }}"
+consul_acl_bootstrap: false
+consul_acl_bootstrap_token_file: "{{ consul_config_path }}/acl-bootstrap.token"
+consul_acl_bootstrap_address: >-
+  {% set _scheme = 'http' if consul_ports.http | int > -1 else 'https' %}{%
+  set _addresses = consul_addresses[_scheme] | split %}{{ _scheme }}://{{
+  ('127.0.0.1' if '127.0.0.1' in _addresses or _addresses | first in ['0.0.0.0', '::'] else _addresses | first)
+  | ansible.utils.ipwrap }}:{{ consul_ports[_scheme] }}
 
 ## gossip encryption
 consul_encrypt_enable: "{{ lookup('env', 'CONSUL_ENCRYPT_ENABLE') | default(true, true) }}"

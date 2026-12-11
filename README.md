@@ -543,6 +543,24 @@ Notice that the dict object has to use precisely the names stated in the documen
   - Override with `CONSUL_ACL_REPLICATION_TOKEN_DISPLAY` environment variable
 - Default value: *SN4K3OILSN4K3OILSN4K3OILSN4K3OIL*
 
+### `consul_acl_bootstrap`
+
+- Bootstrap the ACL system once, on the first server (`consul_servers | first`), with `consul acl bootstrap`. Needs `consul_acl_enable` and Consul 1.4.0 or newer. Unix only.
+- In this mode the role neither generates nor configures an initial management token (`acl.tokens.initial_management`), so `consul_acl_master_token` must stay empty.
+- The bootstrap token SecretID is written to `consul_acl_bootstrap_token_file` on that server. The bootstrap is skipped when the file exists.
+- If the cluster is already bootstrapped and the file does not exist, the role fails and names the reset procedure (`<consul_data_path>/acl-bootstrap-reset`). It never resets the bootstrap itself.
+- Default value: **false**
+
+### `consul_acl_bootstrap_token_file`
+
+- File the bootstrap token SecretID is written to (owner root, mode `0600`). If the role creates the parent directory, it is owned by root with mode `0700`.
+- Default value: `{{ consul_config_path }}/acl-bootstrap.token`
+
+### `consul_acl_bootstrap_address`
+
+- Consul HTTP API address used for the bootstrap. Uses `consul_addresses.http` and `consul_ports.http`, or `https` with `consul_addresses.https` and `consul_ports.https` when the HTTP port is disabled (`-1`). Over `https` it uses `consul_tls_ca_crt` and, when `consul_tls_verify_incoming` or `consul_tls_verify_incoming_https` is on, the node's `consul_tls_server_crt` and `consul_tls_server_key`.
+- Default value: `http(s)://<address>:<port>`, where the address is `127.0.0.1` when it is listed or the first address is `0.0.0.0` or `::`, else the first address
+
 ### `consul_tls_enable`
 
 - Enable TLS

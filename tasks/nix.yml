@@ -350,3 +350,10 @@
       ansible.builtin.include_tasks:
         file: ../tasks/dnsmasq.yml
       when: consul_dnsmasq_enable | bool
+
+    - name: Bootstrap ACLs
+      ansible.builtin.include_tasks:
+        file: acl_bootstrap.yml
+      when:
+        - consul_acl_enable | bool
+        - consul_acl_bootstrap | bool
