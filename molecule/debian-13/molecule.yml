@@ -1,9 +1,9 @@
 ---
 platforms:
-  - name: debian-11
+  - name: debian-13
     groups:
       - consul_instances
-    image: dokken/debian-11
+    image: dokken/debian-13
     command: /lib/systemd/systemd
     dockerfile: ../_shared/Dockerfile.j2
     capabilities:
