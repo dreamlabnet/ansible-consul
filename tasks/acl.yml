@@ -67,7 +67,6 @@
       register: config_read
       no_log: true
       changed_when: false
-      run_once: true
 
     - name: Save acl_replication_token from existing configuration
       ansible.builtin.set_fact:
@@ -75,6 +74,17 @@
       vars:
         query: acl.tokens.replication
       no_log: true
+
+- name: Use the ACL replication token of an existing server on a new one
+  ansible.builtin.set_fact:
+    consul_acl_replication_token: >-
+      {{ ansible_play_hosts | map('extract', hostvars) | map(attribute='consul_acl_replication_token', default='')
+         | select | first | default('') }}
+  no_log: true
+  when:
+    - (consul_acl_replication_token is not defined or consul_acl_replication_token | length == 0)
+    - not bootstrap_state.stat.exists | bool
+    - consul_node_role == 'server'
 
 - name: Write ACL replication token
   when:
