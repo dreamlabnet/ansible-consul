@@ -18,8 +18,7 @@ jobs:
           - almalinux-8
           - almalinux-9
           - centos-stream-9
-          - debian-10
-          - debian-11
+          - debian-13
           - fedora-37
           - fedora-38
           - oraclelinux-7
